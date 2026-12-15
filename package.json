@@ -9,6 +9,8 @@
     "build": "vite build",
     "preview": "vite preview --port 4178",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json && tsc -p tsconfig.worker.json",
+    "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "eval": "node --experimental-strip-types scripts/eval-quorum.ts",
     "worker:dev": "wrangler dev worker/index.ts --local --port 8787",
     "worker:deploy": "wrangler deploy",
     "worker:check": "wrangler check"

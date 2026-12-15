@@ -1,5 +1,7 @@
 # DreamNet Quorum Lab
 
+[![CI](https://github.com/BrandonDucar/dreamnet-quorum-lab-ethnyc/actions/workflows/ci.yml/badge.svg)](https://github.com/BrandonDucar/dreamnet-quorum-lab-ethnyc/actions/workflows/ci.yml)
+
 Clean-room ETHGlobal New York 2026 build.
 
 Live demo: https://dreamnet-quorum-lab-ethnyc.dreamnet-intel.workers.dev
@@ -21,6 +23,26 @@ The project is intentionally not a trading bot:
 Build a judge-friendly demo that proves a simple idea:
 
 > Agentic systems should not just answer. They should show their vote, evidence, uncertainty, and execution boundaries.
+
+## How It Works
+
+1. **Scenario in.** The user describes a decision (market, subject, horizon, scenario text). Fields are normalized and bounded to 600 characters.
+2. **Policy gates first.** The scenario text is scanned for execution-risk language (`live trade`, `wallet signing`, `send funds`, …), rejection language (`reject`, `unsafe`, `not ready`, …), and approval-plus-safety language (`ship` + `paper-mode` + `public repo`, …). Risk and rejection force a `no_trade` bloc; approval with explicit safety bounds reaches an approve bloc. Negated phrases like `no wallet signing` describe the boundary without tripping it.
+3. **31 agents vote.** Voters cycle through eight specialist roles, each with an ENS-style identity (`<role>-<nnnnn>.quorum.dreamnet.eth`), a reputation score, a confidence, and a written reason. Voting is deterministic: the same scenario always produces the same votes, in the browser, in the Worker, and in tests.
+4. **28-of-31 quorum.** The receipt reports the full vote split, the top stance, and a disagreement spread. Without quorum, the direction falls back to `no_trade` — a split vote is never dressed up as a decision.
+5. **Receipt out, execution blocked.** Every receipt hard-codes `executionAllowed: false` and `humanApprovalRequired: true`, and `/api/execute/*` always returns `403 execution_blocked`. Optional lanes can resolve live ENS records, gate approval behind a World ID Proof of Human, or archive the receipt as a Walrus Testnet blob with read-back hash verification.
+
+The engine is a deterministic local fixture, not 31 running agents and not a model — the receipt says so in its lineage. See [docs/architecture.md](docs/architecture.md) for the full design, API table, safety boundary, and honest limits.
+
+Try the API against the live demo:
+
+```bash
+curl -s https://dreamnet-quorum-lab-ethnyc.dreamnet-intel.workers.dev/api/health
+
+curl -s -X POST https://dreamnet-quorum-lab-ethnyc.dreamnet-intel.workers.dev/api/forecast \
+  -H 'content-type: application/json' \
+  -d '{"market":"Coordination","instrument":"ETHGlobal build decision","horizon":"before the deadline","scenario":"Ship the paper-mode demo with public repo and video proof.","clientRequestId":"readme-demo"}'
+```
 
 ## Tech Stack
 
@@ -46,6 +68,8 @@ See `docs/agent-os-roadmap.md` for the sponsor and accelerator framing, and `doc
 
 ```powershell
 pnpm install
+pnpm test
+pnpm eval
 pnpm check
 pnpm build
 pnpm exec wrangler deploy --dry-run
@@ -59,6 +83,14 @@ pnpm dev
 ```
 
 Then open `http://127.0.0.1:5178`.
+
+## Testing and Evaluation
+
+- `pnpm test` — unit tests for the quorum engine (Node's built-in test runner, no extra dependencies): receipt shape, safety invariants, determinism, normalization, and the lexical policy gates.
+- `pnpm eval` — a 14-case labeled-scenario regression eval for the policy gates (execution-risk and rejection scenarios must land `no_trade`; approval-plus-safety scenarios must reach an approve quorum that still cannot execute), plus a receipt-generation micro-benchmark printed per run.
+- CI runs tests, eval, typechecks, the production build, and a Wrangler dry-run deploy on every push and pull request.
+
+See [docs/evaluation.md](docs/evaluation.md) for what each check proves and what it does not.
 
 ## API
 
@@ -98,3 +130,5 @@ See `docs/ethglobal-submission-copy.md` for paste-ready ETHGlobal project page c
 See `docs/judge-q-and-a.md` for likely judge questions and concise answers.
 See `docs/antigravity-handoff.md` for the companion-agent context and boundaries.
 See `docs/world-receipt-proof-flow.md` for the exact World ID receipt-gated proof flow.
+See `docs/architecture.md` for component design, the quorum algorithm, and the safety boundary.
+See `docs/evaluation.md` for the test suite, policy eval, and benchmark methodology.
