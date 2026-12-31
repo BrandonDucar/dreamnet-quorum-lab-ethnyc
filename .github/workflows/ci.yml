@@ -31,6 +31,12 @@ jobs:
       - name: Typecheck
         run: pnpm check
 
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Policy regression evaluation
+        run: pnpm eval
+
       - name: Build app
         run: pnpm build
 
